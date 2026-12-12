@@ -29,6 +29,8 @@
 
   const BELL_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
 
+  const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg>';
+
   const CENTERS = [
     {
       id: 'istanbul',
@@ -230,6 +232,7 @@
   const firedAlerts = new Set();
   let currentNextGroup = null;
   let toastTimer = null;
+  let modalReturnFocus = null;
 
   function saveState() {
     try {
@@ -246,7 +249,7 @@
     document.getElementById('themeIconSun').classList.toggle('hidden', !isDark);
     document.getElementById('themeIconMoon').classList.toggle('hidden', isDark);
     const meta = document.getElementById('metaThemeColor');
-    if (meta) meta.setAttribute('content', isDark ? '#0B0D11' : '#F7F8FA');
+    if (meta) meta.setAttribute('content', isDark ? '#131618' : '#FFFFFF');
   }
 
   // ==================== TURKEY TIME ====================
@@ -337,27 +340,39 @@
   }
 
   // ==================== AUDIO & NOTIFICATIONS ====================
+  let sharedAudioCtx = null;
+
   function playAlarmTone() {
     if (!state.soundEnabled) return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const notes = [880, 1174.66, 1318.51];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        const start = ctx.currentTime + idx * 0.16;
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(0.22, start + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.3);
-      });
+      if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+        sharedAudioCtx = new AudioCtx();
+      }
+      const ctx = sharedAudioCtx;
+      const playNotes = () => {
+        const notes = [880, 1174.66, 1318.51];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const start = ctx.currentTime + idx * 0.16;
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.22, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.3);
+        });
+      };
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(playNotes).catch(() => {});
+      } else {
+        playNotes();
+      }
     } catch {
       // blocked before user gesture
     }
@@ -413,16 +428,31 @@
   }
 
   // ==================== RFC 5545 ICS GENERATOR ====================
+  function escapeIcsText(str) {
+    return String(str)
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+  }
+
   function foldIcsLine(line) {
-    const maxLen = 70;
-    if (line.length <= maxLen) return line;
+    const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+    const byteLen = (s) => (encoder ? encoder.encode(s).length : s.length * 2);
+    if (byteLen(line) <= 75) return line;
     const parts = [];
-    let i = 0;
-    while (i < line.length) {
-      const chunk = line.slice(i, i + (i === 0 ? maxLen : maxLen - 1));
-      parts.push(i === 0 ? chunk : ' ' + chunk);
-      i += i === 0 ? maxLen : maxLen - 1;
+    let current = '';
+    let maxOctets = 75;
+    for (const ch of line) {
+      if (byteLen(current + ch) > maxOctets) {
+        parts.push(parts.length === 0 ? current : ' ' + current);
+        current = ch;
+        maxOctets = 74;
+      } else {
+        current += ch;
+      }
     }
+    if (current) parts.push(parts.length === 0 ? current : ' ' + current);
     return parts.join('\r\n');
   }
 
@@ -479,11 +509,11 @@
 
       const cityList = slot.centers.map((c) => c.name).join(', ');
       const uid = `vfs-pl-${slot.dow}-${slot.hhmm.replace(':', '')}-${lead}m@vfsradar.app`;
-      const desc = [
+      const rawDesc = [
         `Polonya Ulusal D Vizesi (ERASMUS D) açılışı: ${cityList} (${slot.hhmm} TR).`,
         'Giriş: https://visa.vfsglobal.com/tur/tr/pol/login',
         'Hazırlık: VPN kapalı, gizli sekme, tek sekme, pasaport, kart ve Türk GSM hazır.'
-      ].join('\\n');
+      ].join('\n');
 
       lines.push(
         'BEGIN:VEVENT',
@@ -494,13 +524,13 @@
         `RRULE:FREQ=WEEKLY;BYDAY=${ICS_BYDAY[slot.dow]};COUNT=${weeks}`,
         'STATUS:CONFIRMED',
         'TRANSP:TRANSPARENT',
-        `SUMMARY:VFS Polonya (${slot.hhmm}) — ${cityList}`,
-        `DESCRIPTION:${desc}`,
+        `SUMMARY:${escapeIcsText(`VFS Polonya (${slot.hhmm}) — ${cityList}`)}`,
+        `DESCRIPTION:${escapeIcsText(rawDesc)}`,
         'URL:https://visa.vfsglobal.com/tur/tr/pol/login',
         'BEGIN:VALARM',
         `TRIGGER:-PT${lead}M`,
         'ACTION:DISPLAY',
-        `DESCRIPTION:${lead} dk sonra VFS Polonya (${cityList}) açılıyor. ERASMUS D için hazırlan.`,
+        `DESCRIPTION:${escapeIcsText(`${lead} dk sonra VFS Polonya (${cityList}) açılıyor. ERASMUS D için hazırlan.`)}`,
         'END:VALARM',
         'END:VEVENT'
       );
@@ -524,7 +554,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast(`Takvim indirildi (${state.leadMinutes} dk önce alarmlı)`);
   }
 
@@ -546,9 +576,12 @@
     const heroCard = document.getElementById('heroCard');
     const heroStatusText = document.getElementById('heroStatusText');
     const heroDayTime = document.getElementById('heroDayTime');
+    const heroDayName = document.getElementById('heroDayName');
     const heroCities = document.getElementById('heroCities');
     const heroJurisdiction = document.getElementById('heroJurisdiction');
     const heroCaption = document.getElementById('heroCaption');
+    const quickIcsLabel = document.getElementById('quickIcsLabel');
+    if (quickIcsLabel) quickIcsLabel.textContent = `${state.leadMinutes} dk alarm indir`;
     const countdownGrid = document.getElementById('heroCountdownGrid');
     const liveText = document.getElementById('heroLiveText');
 
@@ -556,6 +589,7 @@
       heroCard.classList.remove('is-prep', 'is-live');
       heroStatusText.textContent = 'Merkez seçilmedi';
       heroDayTime.textContent = '—';
+      heroDayName.textContent = '';
       heroCities.textContent = 'Takvim sekmesinden şehir seç';
       heroJurisdiction.textContent = 'En az bir VFS merkezi aktif olmalı';
       countdownGrid.classList.remove('hidden');
@@ -573,7 +607,15 @@
     const cityNames = next.centers.map((c) => c.name).join(', ');
     const regions = [...new Set(next.centers.map((c) => c.region))].join(' ve ');
 
-    heroDayTime.textContent = `${DAY_SHORT[next.dow]} ${next.hhmm}`;
+    const tomorrowTr = addDaysToTrDate(tr.year, tr.month, tr.day, 1);
+    const nextIsToday = next.year === tr.year && next.month === tr.month && next.day === tr.day;
+    const nextIsTomorrow = next.year === tomorrowTr.year && next.month === tomorrowTr.month && next.day === tomorrowTr.day;
+    heroDayTime.textContent = next.hhmm;
+    heroDayName.textContent = nextIsToday
+      ? 'Bugün'
+      : nextIsTomorrow
+        ? 'Yarın'
+        : `${DAY_NAMES[next.dow]}, ${pad2(next.day)}.${pad2(next.month)}`;
     heroCities.textContent = cityNames;
     heroJurisdiction.textContent = regions;
 
@@ -583,7 +625,7 @@
       heroStatusText.textContent = 'Açılış şu an aktif';
       countdownGrid.classList.add('hidden');
       liveText.classList.remove('hidden');
-      heroCaption.textContent = `${next.hhmm} slot penceresi açık — kategori ERASMUS D`;
+      heroCaption.textContent = `${next.hhmm} penceresi açık. Ulusal Vize D altında ERASMUS D kategorisini seç.`;
 
       const liveKey = `live_${next.key}`;
       if (!firedAlerts.has(liveKey)) {
@@ -615,8 +657,8 @@
       if (diffMs <= leadMs) {
         heroCard.classList.remove('is-live');
         heroCard.classList.add('is-prep');
-        heroStatusText.textContent = `Son ${state.leadMinutes} dakika — hazırlan`;
-        heroCaption.textContent = 'VPN kapalı, gizli sekmede girişe hazır ol';
+        heroStatusText.textContent = `Son ${state.leadMinutes} dakika, hazırlan`;
+        heroCaption.textContent = 'VPN’i kapat, gizli sekmede giriş ekranını açık tut.';
 
         const prepKey = `prep_${next.key}_${state.leadMinutes}`;
         if (!firedAlerts.has(prepKey)) {
@@ -629,11 +671,10 @@
         }
       } else {
         heroCard.classList.remove('is-prep', 'is-live');
-        const isToday = next.year === tr.year && next.month === tr.month && next.day === tr.day;
-        heroStatusText.textContent = isToday
+        heroStatusText.textContent = nextIsToday
           ? 'Bugün sıradaki açılış'
           : `${DAY_NAMES[next.dow]} açılışı`;
-        heroCaption.textContent = `${state.leadMinutes} dakika önce ${subtractMinutesFromTimeStr(next.hhmm, state.leadMinutes)} TR saatinde alarm`;
+        heroCaption.textContent = `Alarm ${subtractMinutesFromTimeStr(next.hhmm, state.leadMinutes)} TR, açılıştan ${state.leadMinutes} dakika önce.`;
       }
     }
 
@@ -789,7 +830,7 @@
       return `
         <div class="${rowCls}">
           <div class="slot-left">
-            <div class="slot-time-col mono">
+            <div class="slot-time-col num">
               <span class="slot-open-time">${item.hhmm}</span>
               <span class="slot-alarm-sub">${BELL_SVG} ${alarmTime}</span>
             </div>
@@ -821,7 +862,7 @@
     const parts = [];
     if (state.booked.ref) parts.push(`Ref: ${state.booked.ref}`);
     if (state.booked.note) parts.push(state.booked.note);
-    document.getElementById('bookedMeta').textContent = parts.join(' — ') || '235 USD temiz nakit, e-Konsulat çıktısı ve tam dosya hazır olsun.';
+    document.getElementById('bookedMeta').textContent = parts.join(', ') || '235 USD temiz nakit, e-Konsulat çıktısı ve tam dosya hazır olsun.';
   }
 
   function renderCityToggles() {
@@ -870,7 +911,7 @@
       return `
         <div class="slot-row ${enabled ? '' : 'is-past'}">
           <div class="slot-left">
-            <div class="slot-time-col mono">
+            <div class="slot-time-col num">
               <span class="slot-open-time">${hhmm}</span>
               <span class="slot-alarm-sub">${BELL_SVG} ${alarmTime}</span>
             </div>
@@ -888,10 +929,13 @@
     }).join('');
 
     const table = document.getElementById('scheduleMatrix');
-    const head = '<thead><tr><th>Merkez</th><th>Pzt</th><th>Sal</th><th>Çar</th><th>Per</th><th>Cum</th></tr></thead>';
+    const todayDow = tr.dow;
+    const dayCls = (d) => (d === todayDow ? ' class="is-today"' : '');
+    const head = `<thead><tr><th scope="col">Merkez</th>${[1, 2, 3, 4, 5].map((d) => `<th scope="col"${dayCls(d)}>${DAY_SHORT[d]}</th>`).join('')}</tr></thead>`;
     const body = CENTERS.map((c) => {
       const off = !state.enabledCities.includes(c.id);
-      return `<tr class="${off ? 'dimmed' : ''}"><td>${c.name}</td><td>${c.schedule[1]}</td><td>${c.schedule[2]}</td><td>${c.schedule[3]}</td><td>${c.schedule[4]}</td><td>${c.schedule[5]}</td></tr>`;
+      const cells = [1, 2, 3, 4, 5].map((d) => `<td${dayCls(d)}>${c.schedule[d]}</td>`).join('');
+      return `<tr class="${off ? 'dimmed' : ''}"><td>${c.name}</td>${cells}</tr>`;
     }).join('');
     table.innerHTML = head + `<tbody>${body}</tbody>`;
   }
@@ -899,7 +943,7 @@
   function renderLogs() {
     const el = document.getElementById('logList');
     if (!state.logs.length) {
-      el.innerHTML = '<div class="empty-state">Henüz kayıt yok. Radar ekranından tek dokunuşla ekleyebilirsin.</div>';
+      el.innerHTML = '<div class="empty-state">Henüz kayıt yok. Bir sonraki denemeden sonra Radar’daki üç düğmeden birine dokun.</div>';
       return;
     }
     const labelMap = {
@@ -913,7 +957,7 @@
         <div class="log-row">
           <div>
             <div class="row-title">${log.cities}</div>
-            <div class="row-sub mono">${log.timeLabel}</div>
+            <div class="row-sub num">${log.timeLabel}</div>
           </div>
           <span class="badge ${info.cls}">${info.txt}</span>
         </div>
@@ -938,12 +982,12 @@
       const items = DEFAULT_DOCS.filter((d) => d.group === g);
       return `
         <div class="doc-section-title">${g}</div>
-        <div class="hairline-list">
+        <div class="sheet">
           ${items.map((item) => {
             const isDone = !!state.docs[item.id];
             return `
               <div class="doc-row ${isDone ? 'done' : ''}" data-doc-id="${item.id}" role="checkbox" aria-checked="${isDone}" tabindex="0">
-                <span class="doc-box" aria-hidden="true">${isDone ? '✓' : ''}</span>
+                <span class="doc-box" aria-hidden="true">${isDone ? CHECK_SVG : ''}</span>
                 <div>
                   <div class="row-title">${item.title}</div>
                   <div class="row-sub">${item.note}</div>
@@ -979,7 +1023,7 @@
       ? 'Tüm Türkiye (6 merkez)'
       : enabled.map((c) => c.name).join(', ') || 'Seçim yok';
     document.getElementById('icsSummary').textContent =
-      `${cityStr} — haftada ${uniqueSlots.size} alarm, ${state.leadMinutes} dk önce, ${state.icsWeeks} hafta tekrarlı.`;
+      `${cityStr}: haftada ${uniqueSlots.size} alarm, açılıştan ${state.leadMinutes} dk önce, ${state.icsWeeks} hafta boyunca.`;
   }
 
   function renderAlertsControls() {
@@ -1000,7 +1044,7 @@
     if (!valid.includes(tabName)) tabName = 'radar';
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === tabName));
     document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    window.scrollTo(0, 0);
   }
 
   function showToast(msg) {
@@ -1025,6 +1069,7 @@
   function openBookedModal() {
     const modal = document.getElementById('bookedModal');
     const delBtn = document.getElementById('deleteBookedBtn');
+    modalReturnFocus = document.activeElement;
     if (state.booked) {
       document.getElementById('bfCity').value = state.booked.city;
       document.getElementById('bfDate').value = state.booked.date;
@@ -1042,10 +1087,17 @@
       delBtn.classList.add('hidden');
     }
     modal.classList.remove('hidden');
+    if (window.matchMedia('(min-width: 840px)').matches) {
+      document.getElementById('bfCity').focus();
+    } else {
+      document.getElementById('closeBookedModalBtn').focus();
+    }
   }
 
   function closeBookedModal() {
     document.getElementById('bookedModal').classList.add('hidden');
+    if (modalReturnFocus instanceof HTMLElement) modalReturnFocus.focus();
+    modalReturnFocus = null;
   }
 
   // ==================== EVENTS ====================
@@ -1224,7 +1276,7 @@
         updateNotifStatusUI();
         if (res === 'granted') {
           playAlarmTone();
-          triggerBrowserNotification('VFS Radar bildirimleri aktif', 'Açılışlardan 10 dk önce seni uyaracağım.');
+          triggerBrowserNotification('VFS Radar bildirimleri aktif', `Açılışlardan ${state.leadMinutes} dk önce seni uyaracağım.`);
           showToast('Canlı bildirimler açıldı');
         } else {
           showToast('İzin verilmedi — takvim (.ics) alarmlarını ekle');
@@ -1237,7 +1289,7 @@
     document.getElementById('testAlertBtn').addEventListener('click', () => {
       playAlarmTone();
       triggerBrowserNotification(
-        'Test alarmı — VFS Polonya (10 dk kaldı)',
+        `Test alarmı — VFS Polonya (${state.leadMinutes} dk kaldı)`,
         'İstanbul, Ankara ve Antalya açılıyor. ERASMUS D için hazırlan.'
       );
       showToast('Test alarmı çalındı');
@@ -1248,6 +1300,22 @@
     document.getElementById('closeBookedModalBtn').addEventListener('click', closeBookedModal);
     document.getElementById('bookedModal').addEventListener('click', (e) => {
       if (e.target.id === 'bookedModal') closeBookedModal();
+    });
+    document.getElementById('bookedModal').addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const modal = e.currentTarget;
+      const focusable = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+        .filter((el) => !el.classList.contains('hidden'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeBookedModal();
@@ -1302,6 +1370,8 @@
     bindEvents();
     registerServiceWorker();
     setInterval(renderLiveTick, 1000);
+    // first-load entrance plays once; later tab switches stay still
+    setTimeout(() => document.documentElement.classList.add('is-settled'), 1400);
   }
 
   init();

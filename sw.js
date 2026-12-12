@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vfs-radar-pl-v3';
+const CACHE_NAME = 'vfs-radar-pl-v4';
 const ASSETS = [
   './',
   './index.html',
