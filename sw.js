@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vfs-radar-pl-v5';
+const CACHE_NAME = 'vfs-radar-pl-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
+  './notification-badge.png',
   './icon-512.png',
   './icon-maskable-512.png',
   './favicon-32.png'
@@ -64,7 +65,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title, {
       body: data.body,
       icon: './icon-192.png',
-      badge: './icon-192.png',
+      badge: './notification-badge.png',
       tag: 'vfs-radar-push',
       renotify: true,
       vibrate: [200, 100, 200],
