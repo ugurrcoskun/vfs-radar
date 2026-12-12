@@ -2,422 +2,481 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0" />
-  <title>VFS Radar · Polonya Erasmus D</title>
-  <meta name="description" content="Polonya Erasmus D vizesi VFS Global Türkiye randevu açılış radarı, 10 dk kala alarmlar ve vize evrak takibi." />
-  <meta name="theme-color" content="#0B0D10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VFS Radar — Polonya Erasmus D</title>
+  <meta name="description" content="Türkiye geneli Polonya Erasmus D vizesi VFS Global randevu açılış saatleri, 10 dk kala alarmlar ve evrak takibi." />
+  <meta name="theme-color" id="metaThemeColor" content="#F7F8FA" />
 
   <!-- PWA & iOS Home Screen -->
   <link rel="manifest" href="./manifest.webmanifest" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="VFS Radar" />
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
 
-  <!-- Distinctive Typography -->
+  <!-- Clean Intentional Typography (Plus Jakarta Sans + JetBrains Mono for clocks only) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-glow" aria-hidden="true"></div>
-
   <div class="app-shell">
-    <!-- Top Live Status Header -->
+    <!-- Top Bar -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <span class="pl-top"></span>
-          <span class="pl-bot"></span>
-          <span class="ping-dot"></span>
+      <div class="topbar-inner">
+        <a class="brand" href="#radar" data-tab="radar" aria-label="VFS Radar ana sayfa">
+          <img class="brand-icon" src="./icon-192.png" width="32" height="32" alt="" />
+          <div class="brand-copy">
+            <span class="brand-title">VFS Radar</span>
+            <span class="brand-sub">Polonya Erasmus D</span>
+          </div>
+        </a>
+
+        <!-- Desktop Navigation -->
+        <nav class="desktop-nav" aria-label="Ana gezinme">
+          <button class="dnav-btn active" data-tab="radar" type="button">Radar</button>
+          <button class="dnav-btn" data-tab="schedule" type="button">Takvim</button>
+          <button class="dnav-btn" data-tab="docs" type="button">Evraklar</button>
+          <button class="dnav-btn" data-tab="alerts" type="button">Alarmlar</button>
+        </nav>
+
+        <div class="header-right">
+          <div class="clock-readout" title="Türkiye Saati (UTC+3)">
+            <span class="clock-dot" aria-hidden="true"></span>
+            <span class="mono" id="trClock">--:--:--</span>
+            <span class="clock-tz">TR</span>
+          </div>
+          <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="Temayı değiştir" title="Açık / Koyu tema">
+            <svg id="themeIconSun" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
         </div>
-        <div class="brand-text">
-          <span class="brand-title">VFS RADAR</span>
-          <span class="brand-sub">POLONYA · ERASMUS D</span>
-        </div>
-      </div>
-      <div class="live-clock-box" title="Türkiye Saati (TRT / UTC+3)">
-        <span class="live-dot" id="liveDot"></span>
-        <span class="mono" id="trClock">--:--:--</span>
-        <span class="tz-tag">TR</span>
       </div>
     </header>
 
-    <!-- Main Scrollable Viewport -->
+    <!-- Main Content -->
     <main class="main-content">
 
       <!-- ==================== TAB 1: RADAR ==================== -->
       <section class="view active" id="view-radar" data-view="radar">
 
-        <!-- Booked Appointment Banner (hidden until user logs a booked slot) -->
-        <div class="booked-banner hidden" id="bookedBanner">
-          <div class="booked-top">
-            <span class="pill pill-green">RANDEVU ALINDI</span>
-            <button class="text-btn" id="editBookedBtn" type="button">Düzenle</button>
-          </div>
-          <div class="booked-main">
-            <div class="booked-city" id="bookedCity">—</div>
-            <div class="booked-datetime mono" id="bookedDatetime">—</div>
-          </div>
-          <div class="booked-meta" id="bookedMeta"></div>
-        </div>
-
-        <!-- 429201 Lockout Cooldown Banner (hidden unless active) -->
-        <div class="lockout-banner hidden" id="lockoutBanner">
-          <div class="lockout-row">
-            <div>
-              <div class="lockout-title">429201 KİLİT SOĞUMA AKTİF</div>
-              <div class="lockout-sub">Sayaç bitene kadar VFS’ye kesinlikle girme.</div>
+        <!-- Optional Status Banners -->
+        <div class="status-banner banner-booked hidden" id="bookedBanner">
+          <div class="banner-body">
+            <span class="badge badge-green">Randevu alındı</span>
+            <div class="banner-headline">
+              <strong id="bookedCity">—</strong>
+              <span class="mono" id="bookedDatetime">—</span>
             </div>
-            <div class="lockout-timer mono" id="lockoutTimer">00:00:00</div>
+            <p class="banner-meta" id="bookedMeta"></p>
           </div>
-          <div class="lockout-actions">
-            <span class="lockout-until mono" id="lockoutUntil">—</span>
-            <button class="btn-mini btn-ghost" id="clearLockoutBtn" type="button">Kilidi Kapat</button>
+          <button class="btn-inline" id="editBookedBtn" type="button">Düzenle</button>
+        </div>
+
+        <div class="status-banner banner-lockout hidden" id="lockoutBanner">
+          <div class="banner-body">
+            <span class="badge badge-red">429201 soğuma aktif</span>
+            <p class="banner-meta">Saat <span class="mono" id="lockoutUntil">—</span> olana kadar VFS’ye tekrar girme; sonra mobil veri + gizli sekme kullan.</p>
+          </div>
+          <div class="banner-right">
+            <span class="lockout-timer mono" id="lockoutTimer">00:00:00</span>
+            <button class="btn-inline" id="clearLockoutBtn" type="button">Kapat</button>
           </div>
         </div>
 
-        <!-- HERO: Next Opening Countdown -->
-        <article class="hero-card" id="heroCard">
-          <div class="hero-head">
-            <div class="status-badge" id="heroStatusBadge">
-              <span class="status-pulse"></span>
-              <span id="heroStatusText">SIRADAKİ AÇILIŞ</span>
+        <div class="grid-2col">
+          <!-- LEFT COLUMN: Signature Radar Instrument + Quick Actions + Metrics -->
+          <div class="stack">
+            <article class="instrument-card" id="heroCard">
+              <div class="instrument-main">
+                <div class="instrument-content">
+                  <div class="instrument-meta">
+                    <span class="live-state" id="heroStatusBadge">
+                      <span class="state-dot" aria-hidden="true"></span>
+                      <span id="heroStatusText">Sıradaki açılış</span>
+                    </span>
+                    <span class="slot-stamp mono" id="heroDayTime">—</span>
+                  </div>
+
+                  <h1 class="instrument-cities" id="heroCities">Yükleniyor…</h1>
+                  <p class="instrument-region" id="heroJurisdiction">—</p>
+
+                  <div class="timer-display">
+                    <div class="timer-grid mono" id="heroCountdownGrid" aria-live="off">
+                      <div class="t-col" id="unitDaysWrap"><span class="t-val" id="tDays">00</span><span class="t-unit">Gün</span></div>
+                      <span class="t-sep" id="sepDays">:</span>
+                      <div class="t-col"><span class="t-val" id="tHours">00</span><span class="t-unit">Saat</span></div>
+                      <span class="t-sep">:</span>
+                      <div class="t-col"><span class="t-val" id="tMins">00</span><span class="t-unit">Dakika</span></div>
+                      <span class="t-sep">:</span>
+                      <div class="t-col"><span class="t-val" id="tSecs">00</span><span class="t-unit">Saniye</span></div>
+                    </div>
+                    <div class="timer-live hidden" id="heroLiveText">Açılış penceresi şu an aktif</div>
+                    <p class="timer-sub" id="heroCaption">10 dakika önce 08:50’de alarm</p>
+                  </div>
+                </div>
+
+                <!-- Precision Horology Radar Dial (matches app icon) -->
+                <div class="radar-dial" aria-hidden="true">
+                  <svg viewBox="0 0 180 180" fill="none">
+                    <defs>
+                      <linearGradient id="sweepGrad" x1="90" y1="90" x2="150" y2="38" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#DC143C" stop-opacity="0" />
+                        <stop offset="100%" stop-color="#DC143C" stop-opacity="0.42" />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="90" cy="90" r="82" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
+                    <circle cx="90" cy="90" r="56" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+                    <circle cx="90" cy="90" r="30" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+                    <line x1="90" y1="8" x2="90" y2="172" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                    <line x1="8" y1="90" x2="172" y2="90" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                    <g class="radar-sweep-arm">
+                      <path d="M90 90 L90 8 A82 82 0 0 1 156 42 Z" fill="url(#sweepGrad)" />
+                      <line x1="90" y1="90" x2="156" y2="42" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" />
+                    </g>
+                    <circle class="radar-blip" cx="140" cy="70" r="4" fill="#EF4444" />
+                    <circle cx="140" cy="70" r="2" fill="#FFFFFF" />
+                    <!-- Polish white/red precision center core -->
+                    <circle cx="90" cy="90" r="14" fill="#181C23" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
+                    <rect x="82" y="85" width="16" height="4.5" rx="1" fill="#FFFFFF" />
+                    <rect x="82" y="90.5" width="16" height="4.5" rx="1" fill="#DC143C" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="instrument-actions">
+                <a class="btn btn-crimson" href="https://visa.vfsglobal.com/tur/tr/pol/login" target="_blank" rel="noopener noreferrer">
+                  <span>VFS girişini aç</span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                </a>
+                <button class="btn btn-dark-secondary" id="quickIcsBtn" type="button">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span>10 dk alarm indir</span>
+                </button>
+              </div>
+
+              <p class="instrument-checklist">Giriş öncesi: VPN kapalı, gizli sekme, kategori ERASMUS D, pasaport ve kart hazır.</p>
+            </article>
+
+            <!-- Quick Result Bar -->
+            <div class="card card-tight">
+              <div class="card-header-inline">
+                <span class="section-label">Deneme sonucunu kaydet</span>
+                <button class="text-link" data-goto="schedule" type="button">Günlüğü gör</button>
+              </div>
+              <div class="trio-row">
+                <button class="trio-btn" data-quick-log="no_slot" type="button">Slot yok</button>
+                <button class="trio-btn trio-warn" data-quick-log="locked" type="button">429201 kilit</button>
+                <button class="trio-btn trio-ok" id="openBookedModalBtn" type="button">Randevu aldım</button>
+              </div>
             </div>
-            <span class="mono hero-window-label" id="heroDayTime">—</span>
-          </div>
 
-          <div class="hero-cities" id="heroCities">Yükleniyor…</div>
-          <div class="hero-jurisdiction" id="heroJurisdiction">—</div>
-
-          <div class="countdown-block">
-            <div class="countdown-digits mono" id="heroCountdown">--:--:--</div>
-            <div class="countdown-caption" id="heroCaption">Kalan süre (Türkiye saati)</div>
-          </div>
-
-          <div class="hero-progress-track">
-            <div class="hero-progress-bar" id="heroProgressBar"></div>
-          </div>
-
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="https://visa.vfsglobal.com/tur/tr/pol/login" target="_blank" rel="noopener noreferrer">
-              <span>VFS Girişini Aç</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-            </a>
-            <button class="btn btn-secondary" id="quickIcsBtn" type="button">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-              <span>10 Dk Alarm Kur</span>
-            </button>
-          </div>
-
-          <!-- Pre-flight Anti-Ban Checklist -->
-          <div class="preflight-strip">
-            <span class="pf-chip">VPN Kapalı</span>
-            <span class="pf-chip">Gizli Sekme</span>
-            <span class="pf-chip">ERASMUS D</span>
-            <span class="pf-chip">Pasaport & Kart</span>
-          </div>
-        </article>
-
-        <!-- Quick Result Logger -->
-        <div class="quick-log-bar">
-          <div class="section-mini-title">HIZLI DURUM KAYDET</div>
-          <div class="quick-log-btns">
-            <button class="qlog-btn" data-quick-log="no_slot" type="button">Slot Yok</button>
-            <button class="qlog-btn qlog-warn" data-quick-log="locked" type="button">429201 Kilit</button>
-            <button class="qlog-btn qlog-win" id="openBookedModalBtn" type="button">Randevu Aldım!</button>
-          </div>
-        </div>
-
-        <!-- Key Stats Strip -->
-        <div class="stats-grid">
-          <div class="stat-tile">
-            <span class="stat-label">BUT Başlangıç</span>
-            <span class="stat-value mono" id="daysToDeparture">-- gün</span>
-            <span class="stat-foot">25 Şub 2027</span>
-          </div>
-          <div class="stat-tile" id="statDocsTile" role="button" tabindex="0">
-            <span class="stat-label">Vize Dosyası</span>
-            <span class="stat-value mono" id="docsProgressStat">--%</span>
-            <span class="stat-foot" id="docsCountStat">-/- hazır</span>
-          </div>
-          <div class="stat-tile" id="statCitiesTile" role="button" tabindex="0">
-            <span class="stat-label">Aktif Merkez</span>
-            <span class="stat-value mono" id="activeCitiesStat">6/6</span>
-            <span class="stat-foot" id="leadMinStat">10 dk kala</span>
-          </div>
-        </div>
-
-        <!-- Today / Next Active Day Timeline -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title" id="timelineTitle">Günün Açılış Penceresi</h2>
-              <p class="panel-sub" id="timelineSub">Seçili Türkiye merkezleri kronolojik</p>
+            <!-- Quiet 3-column Summary Metrics -->
+            <div class="metrics-bar">
+              <div class="metric-item">
+                <span class="metric-label">BUT başlangıç</span>
+                <strong class="metric-val mono" id="daysToDeparture">-- gün</strong>
+                <span class="metric-foot">25 Şubat 2027</span>
+              </div>
+              <button class="metric-item" id="statDocsTile" type="button">
+                <span class="metric-label">Vize dosyası</span>
+                <strong class="metric-val mono" id="docsProgressStat">--%</strong>
+                <span class="metric-foot" id="docsCountStat">-/- hazır</span>
+              </button>
+              <button class="metric-item" id="statCitiesTile" type="button">
+                <span class="metric-label">Aktif merkez</span>
+                <strong class="metric-val mono" id="activeCitiesStat">6/6</strong>
+                <span class="metric-foot" id="leadMinStat">10 dk önce</span>
+              </button>
             </div>
-            <button class="text-btn" data-goto="schedule" type="button">Tüm Hafta →</button>
           </div>
-          <div class="timeline-list" id="todayTimeline"></div>
-        </div>
 
+          <!-- RIGHT COLUMN: Day Strip + Chronological Openings -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title" id="timelineTitle">Sıradaki açılış günü</h2>
+                  <p class="card-sub" id="timelineSub">Seçili Türkiye merkezleri</p>
+                </div>
+                <button class="text-link" data-goto="schedule" type="button">Tüm hafta</button>
+              </div>
+
+              <!-- Visual 09:00-17:00 Day Ruler -->
+              <div class="day-ruler-wrap" aria-label="Gün içi açılış saat çizelgesi">
+                <div class="day-ruler-track" id="dayRulerTrack"></div>
+                <div class="day-ruler-ticks mono">
+                  <span>09</span><span>11</span><span>13</span><span>15</span><span>17</span>
+                </div>
+              </div>
+
+              <div class="hairline-list" id="todayTimeline"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ==================== TAB 2: SCHEDULE ==================== -->
       <section class="view" id="view-schedule" data-view="schedule">
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Türkiye VFS Merkezleri</h2>
-              <p class="panel-sub">Takip etmek ve alarm almak istediğin şehirleri seç</p>
+        <div class="grid-2col">
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Türkiye VFS merkezleri</h2>
+                  <p class="card-sub">Takip etmek ve alarm almak istediğin şehirleri seç</p>
+                </div>
+                <button class="text-link" id="toggleAllCitiesBtn" type="button">Sadece İST &amp; İZM</button>
+              </div>
+              <div class="city-pills" id="cityToggleGrid"></div>
             </div>
-            <button class="text-btn" id="toggleAllCitiesBtn" type="button">Tümünü Seç</button>
-          </div>
-          <div class="city-toggle-grid" id="cityToggleGrid"></div>
-        </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Haftalık Açılış Saatleri</h2>
-              <p class="panel-sub">Her merkez için bilinen slot yükleme saatleri (TR)</p>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Günlük açılış saatleri</h2>
+                  <p class="card-sub">Tüm saatler Türkiye saatine (UTC+3) göredir</p>
+                </div>
+              </div>
+              <div class="seg-bar seg-5" id="dayTabs" role="tablist" aria-label="Haftanın günleri">
+                <button class="seg-btn" data-day="1" type="button" role="tab">Pzt</button>
+                <button class="seg-btn" data-day="2" type="button" role="tab">Sal</button>
+                <button class="seg-btn" data-day="3" type="button" role="tab">Çar</button>
+                <button class="seg-btn" data-day="4" type="button" role="tab">Per</button>
+                <button class="seg-btn" data-day="5" type="button" role="tab">Cum</button>
+              </div>
+              <div class="hairline-list" id="daySlotsList"></div>
             </div>
           </div>
 
-          <div class="day-tabs" id="dayTabs" role="tablist">
-            <button class="day-tab" data-day="1" type="button">Pzt</button>
-            <button class="day-tab" data-day="2" type="button">Sal</button>
-            <button class="day-tab" data-day="3" type="button">Çar</button>
-            <button class="day-tab" data-day="4" type="button">Per</button>
-            <button class="day-tab" data-day="5" type="button">Cum</button>
-          </div>
-
-          <div class="day-slots-list" id="daySlotsList"></div>
-
-          <details class="matrix-details">
-            <summary>Tam Hafta Tablosunu Gör (6 Merkez)</summary>
-            <div class="matrix-wrap">
-              <table class="schedule-matrix" id="scheduleMatrix"></table>
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Haftalık özet tablo</h2>
+                  <p class="card-sub">Altı merkez, hafta içi slot yükleme saatleri</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="scheduleMatrix"></table>
+              </div>
             </div>
-          </details>
-        </div>
 
-        <!-- Attempt History Log -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Deneme Günlüğü</h2>
-              <p class="panel-sub">Hangi gün, hangi saatte ne sonuç aldın</p>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Deneme günlüğü</h2>
+                  <p class="card-sub">Yaptığın kontrollerin kronolojik kaydı</p>
+                </div>
+                <button class="text-link text-danger" id="clearLogsBtn" type="button">Temizle</button>
+              </div>
+              <div class="hairline-list" id="logList"></div>
             </div>
-            <button class="text-btn text-danger" id="clearLogsBtn" type="button">Temizle</button>
           </div>
-          <div class="log-list" id="logList"></div>
         </div>
       </section>
 
       <!-- ==================== TAB 3: DOCS ==================== -->
       <section class="view" id="view-docs" data-view="docs">
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Vize Dosyası (Hibesiz Erasmus D)</h2>
-              <p class="panel-sub">Białystok · 25.02.2027 – 07.07.2027 · 133 gün</p>
+        <div class="grid-2col">
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Vize dosyası (Hibesiz Erasmus D)</h2>
+                  <p class="card-sub">Białystok, 25 Şubat – 7 Temmuz 2027 (133 gün)</p>
+                </div>
+                <span class="badge badge-ink mono" id="docsBadge">0/0</span>
+              </div>
+              <div class="progress-rail">
+                <div class="progress-fill" id="docsBarFill"></div>
+              </div>
+              <div id="docsContainer"></div>
             </div>
-            <span class="pill pill-red mono" id="docsBadge">0/0</span>
           </div>
-          <div class="docs-bar-track">
-            <div class="docs-bar-fill" id="docsBarFill"></div>
-          </div>
-          <div id="docsContainer"></div>
-        </div>
 
-        <!-- Quick Copy Reference Cards -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Hızlı Kopyala (Form & İletişim)</h2>
-              <p class="panel-sub">e-Konsulat ve mail için tek dokunuşla kopyala</p>
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Hızlı kopyala</h2>
+                  <p class="card-sub">e-Konsulat formu ve yazışmalar için</p>
+                </div>
+              </div>
+              <div class="hairline-list" id="copyGrid"></div>
             </div>
-          </div>
-          <div class="copy-grid" id="copyGrid"></div>
-        </div>
 
-        <!-- Official Direct Links -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Resmî Bağlantılar</h2>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Resmî bağlantılar</h2>
+                </div>
+              </div>
+              <div class="hairline-list">
+                <a class="link-row" href="https://visa.vfsglobal.com/tur/tr/pol/login" target="_blank" rel="noopener noreferrer">
+                  <div>
+                    <div class="row-title">VFS Global Polonya girişi</div>
+                    <div class="row-sub">Randevu alma ve oturum ekranı</div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                </a>
+                <a class="link-row" href="https://secure.e-konsulat.gov.pl/" target="_blank" rel="noopener noreferrer">
+                  <div>
+                    <div class="row-title">e-Konsulat ulusal D vize formu</div>
+                    <div class="row-sub">Randevudan önce doldurup imzalanacak</div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                </a>
+                <a class="link-row" href="https://visa.vfsglobal.com/tur/tr/pol/track-application" target="_blank" rel="noopener noreferrer">
+                  <div>
+                    <div class="row-title">VFS başvuru takibi</div>
+                    <div class="row-sub">Pasaport durumunu referans numarasıyla izle</div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                </a>
+                <a class="link-row" href="https://www.gov.pl/web/turkiye/sigorta---ulusal-vizeler" target="_blank" rel="noopener noreferrer">
+                  <div>
+                    <div class="row-title">Konsolosluk sağlık sigortası rehberi</div>
+                    <div class="row-sub">gov.pl onaylı sigorta şartları</div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                </a>
+              </div>
             </div>
-          </div>
-          <div class="links-stack">
-            <a class="ext-link" href="https://visa.vfsglobal.com/tur/tr/pol/login" target="_blank" rel="noopener noreferrer">
-              <div>
-                <div class="ext-title">VFS Global Polonya · Giriş</div>
-                <div class="ext-sub">Randevu alma ve oturum paneli</div>
-              </div>
-              <span class="ext-arrow">↗</span>
-            </a>
-            <a class="ext-link" href="https://secure.e-konsulat.gov.pl/" target="_blank" rel="noopener noreferrer">
-              <div>
-                <div class="ext-title">e-Konsulat · Ulusal D Vize Formu</div>
-                <div class="ext-sub">Randevudan önce doldurup imzalanacak</div>
-              </div>
-              <span class="ext-arrow">↗</span>
-            </a>
-            <a class="ext-link" href="https://visa.vfsglobal.com/tur/tr/pol/track-application" target="_blank" rel="noopener noreferrer">
-              <div>
-                <div class="ext-title">VFS Başvuru Takip</div>
-                <div class="ext-sub">Randevu sonrası pasaport durumu</div>
-              </div>
-              <span class="ext-arrow">↗</span>
-            </a>
-            <a class="ext-link" href="https://www.gov.pl/web/turkiye/sigorta---ulusal-vizeler" target="_blank" rel="noopener noreferrer">
-              <div>
-                <div class="ext-title">Polonya Konsolosluğu · Onaylı Sigorta Listesi</div>
-                <div class="ext-sub">Kabul edilen sigortacı şartları</div>
-              </div>
-              <span class="ext-arrow">↗</span>
-            </a>
           </div>
         </div>
       </section>
 
       <!-- ==================== TAB 4: ALERTS ==================== -->
       <section class="view" id="view-alerts" data-view="alerts">
-
-        <!-- 1. Guaranteed Native Calendar Alarm (.ics) -->
-        <div class="panel panel-accent">
-          <div class="panel-head">
-            <div>
-              <span class="pill pill-amber">EN GARANTİ · EKRAN KİLİTLİYKEN DE ÇALAR</span>
-              <h2 class="panel-title mt-8">Telefon Takvimine 10 Dk Kala Alarmları Ekle</h2>
-              <p class="panel-sub">Seçili tüm şehirlerin haftalık açılış saatlerini 10 dk önce bildirimli olarak iPhone/Android takvimine tek tıkla ekler.</p>
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <span class="setting-label">Kaç dakika önce uyarsın?</span>
-            <div class="segmented" id="leadMinutesGroup">
-              <button class="seg-btn" data-min="5" type="button">5 dk</button>
-              <button class="seg-btn active" data-min="10" type="button">10 dk</button>
-              <button class="seg-btn" data-min="15" type="button">15 dk</button>
-              <button class="seg-btn" data-min="30" type="button">30 dk</button>
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <span class="setting-label">Tekrar süresi</span>
-            <div class="segmented" id="weeksCountGroup">
-              <button class="seg-btn" data-weeks="4" type="button">4 Hafta</button>
-              <button class="seg-btn active" data-weeks="8" type="button">8 Hafta</button>
-              <button class="seg-btn" data-weeks="12" type="button">12 Hafta</button>
-            </div>
-          </div>
-
-          <div class="ics-summary" id="icsSummary">—</div>
-
-          <button class="btn btn-primary btn-full" id="downloadIcsBtn" type="button">
-            <span>Takvim Alarmlarını İndir (.ics)</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          </button>
-          <p class="helper-note">iPhone’da indirilen dosyaya dokunup <strong>“Tümünü Ekle”</strong> demen yeterli. Her açılıştan 10 dk önce yerel alarm çalar ve açıklamasında VFS linki çıkar.</p>
-        </div>
-
-        <!-- 2. In-App Live Notifications + Sound -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Canlı Uygulama Bildirimi & Ses</h2>
-              <p class="panel-sub">Uygulama açıkken 10 dk kala ve tam açılışta bildirim + ses çalar</p>
-            </div>
-            <span class="pill" id="notifStatusPill">Kontrol…</span>
-          </div>
-
-          <div class="toggle-list">
-            <label class="switch-row">
-              <div>
-                <div class="switch-title">Sesli Uyarı (Alarm Tonu)</div>
-                <div class="switch-sub">10 dk kala ve tam açılış dakikasında sesli uyarı</div>
+        <div class="grid-2col">
+          <div class="stack">
+            <div class="card card-accent-top">
+              <div class="card-head">
+                <div>
+                  <span class="badge badge-red">Kilitli ekranda da çalışır</span>
+                  <h2 class="card-title mt-8">Telefon takvimine alarmları ekle</h2>
+                  <p class="card-sub">Seçili şehirlerin haftalık açılışlarını yerel takvime 10 dk önce bildirimli olarak ekler. Uygulama kapalıyken bile kesin uyarır.</p>
+                </div>
               </div>
-              <input type="checkbox" id="soundToggle" checked />
-              <span class="switch-ui"></span>
-            </label>
+
+              <div class="control-group">
+                <span class="control-label">Açılıştan kaç dakika önce uyarsın</span>
+                <div class="seg-bar seg-4" id="leadMinutesGroup">
+                  <button class="seg-btn" data-min="5" type="button">5 dk</button>
+                  <button class="seg-btn active" data-min="10" type="button">10 dk</button>
+                  <button class="seg-btn" data-min="15" type="button">15 dk</button>
+                  <button class="seg-btn" data-min="30" type="button">30 dk</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <span class="control-label">Tekrar süresi</span>
+                <div class="seg-bar seg-3" id="weeksCountGroup">
+                  <button class="seg-btn" data-weeks="4" type="button">4 hafta</button>
+                  <button class="seg-btn active" data-weeks="8" type="button">8 hafta</button>
+                  <button class="seg-btn" data-weeks="12" type="button">12 hafta</button>
+                </div>
+              </div>
+
+              <div class="summary-box" id="icsSummary">—</div>
+
+              <button class="btn btn-crimson btn-full" id="downloadIcsBtn" type="button">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Takvim alarmlarını indir (.ics)</span>
+              </button>
+              <p class="helper-text">iPhone’da indirilen dosyaya dokunup <strong>Tümünü Ekle</strong> demen yeterli. Açıklamada doğrudan VFS giriş bağlantısı yer alır.</p>
+            </div>
           </div>
 
-          <div class="btn-row-2 mt-12">
-            <button class="btn btn-secondary" id="enableNotifBtn" type="button">Bildirim İzni Ver</button>
-            <button class="btn btn-ghost-box" id="testAlertBtn" type="button">Test Bildirimi Çal</button>
-          </div>
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Uygulama içi bildirim ve ses</h2>
+                  <p class="card-sub">Uygulama açıkken hazırlık dakikasında ve açılışta çalar</p>
+                </div>
+                <span class="badge" id="notifStatusPill">Kontrol ediliyor</span>
+              </div>
 
-          <div class="honest-box">
-            <strong>Önemli teknik not:</strong> iOS ve Android güvenlik kısıtları nedeniyle tarayıcı/PWA uygulamaları ekran kapalıyken arka planda zamanlayıcı çalıştıramaz. Bu yüzden <strong>ekran kapalıyken kesin bildirim</strong> için yukarıdaki <strong>.ics Takvim Alarmlarını</strong> ekle; açılış saatine yakın uygulamayı açtığında canlı geri sayım ve sesli alarm birlikte çalışır.
+              <label class="switch-row">
+                <div>
+                  <div class="row-title">Sesli uyarı tonu</div>
+                  <div class="row-sub">Açılıştan 10 dk önce 3 tonlu alarm</div>
+                </div>
+                <input type="checkbox" id="soundToggle" checked />
+                <span class="switch-ui" aria-hidden="true"></span>
+              </label>
+
+              <div class="btn-pair mt-12">
+                <button class="btn btn-ink" id="enableNotifBtn" type="button">Bildirim izni ver</button>
+                <button class="btn btn-outline" id="testAlertBtn" type="button">Test alarmı çal</button>
+              </div>
+              <p class="helper-text">iOS ve Android ekran kapalıyken web sayfalarını uyutur. Kilitli ekranda garanti bildirim için soldaki <strong>.ics</strong> takvimini ekle.</p>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">429201 kilit koruyucu</h2>
+                  <p class="card-sub">Kilit yersen başlat, süre dolmadan tekrar girip sayacı sıfırlama</p>
+                </div>
+              </div>
+              <div class="trio-row">
+                <button class="trio-btn" data-lock-hours="2" type="button">2 saat</button>
+                <button class="trio-btn trio-warn" data-lock-hours="3" type="button">3 saat</button>
+                <button class="trio-btn" data-lock-hours="24" type="button">24 saat</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Ana ekrana ekleme</h2>
+                  <p class="card-sub">Yeni ikonu görmek için eski kısayolu silip yeniden ekle</p>
+                </div>
+              </div>
+              <div class="install-grid">
+                <div>
+                  <strong class="install-os">iPhone (Safari)</strong>
+                  <ol class="install-list">
+                    <li>Siteyi Safari’de aç.</li>
+                    <li>Paylaş (↑) → <strong>Ana Ekrana Ekle</strong>.</li>
+                  </ol>
+                </div>
+                <div>
+                  <strong class="install-os">Android (Chrome)</strong>
+                  <ol class="install-list">
+                    <li>Siteyi Chrome’da aç.</li>
+                    <li>⋮ Menü → <strong>Ana ekrana ekle</strong>.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-
-        <!-- 3. 429201 Lockout Timer Controls -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">429201 Kilit Koruyucu</h2>
-              <p class="panel-sub">Kilit yersen başlat — süre bitmeden girip sayacı sıfırlama</p>
-            </div>
-          </div>
-          <div class="btn-row-3">
-            <button class="btn btn-ghost-box" data-lock-hours="2" type="button">2 Saat</button>
-            <button class="btn btn-ghost-box" data-lock-hours="3" type="button">3 Saat (Güvenli)</button>
-            <button class="btn btn-ghost-box" data-lock-hours="24" type="button">24 Saat</button>
-          </div>
-        </div>
-
-        <!-- 4. Home Screen Install Guide -->
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Telefonda Ana Ekrana Ekleme</h2>
-              <p class="panel-sub">Uygulama gibi tam ekran kullan</p>
-            </div>
-          </div>
-          <div class="install-steps">
-            <div class="install-card">
-              <div class="install-os">iPhone (Safari)</div>
-              <ol>
-                <li>Bu siteyi <strong>Safari</strong> ile aç.</li>
-                <li>Alttaki <strong>Paylaş (↑)</strong> butonuna dokun.</li>
-                <li><strong>“Ana Ekrana Ekle”</strong> → <strong>Ekle</strong> de.</li>
-              </ol>
-            </div>
-            <div class="install-card">
-              <div class="install-os">Android (Chrome)</div>
-              <ol>
-                <li>Bu siteyi <strong>Chrome</strong> ile aç.</li>
-                <li>Sağ üstteki <strong>⋮ menüye</strong> dokun.</li>
-                <li><strong>“Ana ekrana ekle / Uygulamayı yükle”</strong> de.</li>
-              </ol>
-            </div>
-          </div>
-        </div>
-
       </section>
     </main>
 
-    <!-- Bottom Thumb-Friendly Navigation -->
-    <nav class="bottom-nav" aria-label="Ana menü">
-      <button class="nav-item active" data-tab="radar" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18.5 5.5"/></svg>
+    <!-- Mobile Bottom Tab Bar (iOS native bar, hidden on desktop) -->
+    <nav class="mobile-tabbar" aria-label="Mobil gezinme">
+      <button class="mtab-btn active" data-tab="radar" type="button">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 12 18 6"/></svg>
         <span>Radar</span>
       </button>
-      <button class="nav-item" data-tab="schedule" type="button">
+      <button class="mtab-btn" data-tab="schedule" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <span>Takvim</span>
       </button>
-      <button class="nav-item" data-tab="docs" type="button">
+      <button class="mtab-btn" data-tab="docs" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
         <span>Evraklar</span>
       </button>
-      <button class="nav-item" data-tab="alerts" type="button">
+      <button class="mtab-btn" data-tab="alerts" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span>Alarmlar</span>
       </button>
@@ -428,12 +487,12 @@
   <div class="modal-backdrop hidden" id="bookedModal" role="dialog" aria-modal="true" aria-labelledby="bookedModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 id="bookedModalTitle">Randevunu Kaydet</h3>
+        <h3 id="bookedModalTitle">Randevunu kaydet</h3>
         <button class="icon-close" id="closeBookedModalBtn" type="button" aria-label="Kapat">✕</button>
       </div>
       <form id="bookedForm" class="modal-form">
         <label class="field">
-          <span>VFS Merkezi</span>
+          <span>VFS merkezi</span>
           <select id="bfCity" required>
             <option value="İstanbul (Beyoğlu)">İstanbul (Beyoğlu)</option>
             <option value="İstanbul (Altunizade)">İstanbul (Altunizade)</option>
@@ -455,22 +514,21 @@
           </label>
         </div>
         <label class="field">
-          <span>Referans No (opsiyonel)</span>
+          <span>Referans numarası (isteğe bağlı)</span>
           <input type="text" id="bfRef" placeholder="Örn. POL/IST/..." />
         </label>
         <label class="field">
-          <span>Not (opsiyonel)</span>
-          <input type="text" id="bfNote" placeholder="Örn. 235 USD nakit hazırla" />
+          <span>Not (isteğe bağlı)</span>
+          <input type="text" id="bfNote" placeholder="Örn. 235 USD nakit hazır" />
         </label>
         <div class="modal-actions">
-          <button class="btn btn-danger-ghost hidden" id="deleteBookedBtn" type="button">Kaydı Sil</button>
-          <button class="btn btn-primary" type="submit">Kaydet</button>
+          <button class="btn btn-outline-danger hidden" id="deleteBookedBtn" type="button">Kaydı sil</button>
+          <button class="btn btn-crimson" type="submit">Kaydet</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Toast Notification -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./app.js"></script>
