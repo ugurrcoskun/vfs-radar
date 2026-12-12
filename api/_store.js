@@ -1,5 +1,3 @@
-const { get, put } = require('@vercel/blob');
-const webpush = require('web-push');
 const crypto = require('crypto');
 
 const BLOB_PATH = 'vfs-radar-subscriptions.json';
@@ -15,13 +13,15 @@ const CENTERS = [
 
 const ALL_CITY_IDS = CENTERS.map((c) => c.id);
 
-function configureWebPush() {
+async function configureWebPush() {
   const pub = process.env.VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   const subj = process.env.VAPID_SUBJECT || 'mailto:ugurcoskun0804@gmail.com';
   if (!pub || !priv) {
     throw new Error('VAPID keys are not configured');
   }
+  const mod = await import('web-push');
+  const webpush = mod.default || mod;
   webpush.setVapidDetails(subj, pub, priv);
   return webpush;
 }
@@ -32,6 +32,7 @@ function hashEndpoint(endpoint) {
 
 async function readStore() {
   try {
+    const { get } = await import('@vercel/blob');
     const res = await get(BLOB_PATH, { access: 'private' });
     if (!res || res.statusCode !== 200 || !res.stream) {
       return { subscriptions: [], sentLog: {} };
@@ -51,6 +52,7 @@ async function readStore() {
 }
 
 async function writeStore(data) {
+  const { put } = await import('@vercel/blob');
   await put(BLOB_PATH, JSON.stringify(data), {
     access: 'private',
     addRandomSuffix: false,

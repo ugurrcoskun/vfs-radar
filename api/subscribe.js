@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
 
     let testSent = false;
     if (body.sendTest) {
-      const webpush = configureWebPush();
+      const webpush = await configureWebPush();
       const payload = JSON.stringify({
         title: 'VFS Radar bildirimleri aktif',
         body: `Açılışlardan ${leadMinutes} dk önce doğrudan bildirim göndereceğim (${enabledCities.length} merkez).`,

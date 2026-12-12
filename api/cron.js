@@ -51,7 +51,7 @@ module.exports = async function handler(req, res) {
       if (k.includes(`_${tr.dateKey}_`)) nextSentLog[k] = v;
     }
 
-    const webpush = configureWebPush();
+    const webpush = await configureWebPush();
     const deadEndpoints = new Set();
     let sentCount = 0;
     let dirty = Object.keys(nextSentLog).length !== Object.keys(store.sentLog || {}).length;
