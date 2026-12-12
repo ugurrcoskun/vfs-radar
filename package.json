@@ -1,0 +1,25 @@
+{
+  "name": "vfs-radar",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ugurrcoskun/vfs-radar.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ugurrcoskun/vfs-radar/issues"
+  },
+  "homepage": "https://github.com/ugurrcoskun/vfs-radar#readme",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "web-push": "^4.0.0"
+  }
+}

@@ -401,29 +401,251 @@
     }
   }
 
+  // ==================== WEB PUSH ENGINE ====================
+  let pushSubscribed = false;
+  let pushBusy = false;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  function isIosDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandalonePwa() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
   function updateNotifStatusUI() {
     const pill = document.getElementById('notifStatusPill');
-    const btn = document.getElementById('enableNotifBtn');
-    if (!('Notification' in window)) {
-      pill.textContent = 'Desteklenmiyor';
-      pill.className = 'badge';
-      btn.textContent = 'Desteklenmiyor';
-      btn.disabled = true;
+    const enableBtn = document.getElementById('enableNotifBtn');
+    const enableLabel = document.getElementById('enableNotifLabel');
+    const activeActions = document.getElementById('pushActiveActions');
+    const quickBtn = document.getElementById('quickPushBtn');
+    const quickLabel = document.getElementById('quickPushLabel');
+    const footnote = document.getElementById('pushFootnote');
+
+    const supportsPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const iosNeedsInstall = isIosDevice() && !isStandalonePwa();
+
+    if (iosNeedsInstall) {
+      if (pill) { pill.textContent = 'Ana ekrana ekle'; pill.className = 'badge badge-amber'; }
+      if (enableBtn) { enableBtn.classList.remove('hidden'); enableBtn.disabled = false; }
+      if (enableLabel) enableLabel.textContent = 'Bildirimleri aç';
+      if (activeActions) activeActions.classList.add('hidden');
+      if (quickLabel) quickLabel.textContent = 'Bildirimleri aç';
+      if (footnote) {
+        footnote.innerHTML = 'iPhone’da bildirim alabilmek için önce Safari’den <strong>Paylaş (↑) → Ana Ekrana Ekle</strong> yap, sonra ana ekrandaki <strong>VFS Radar</strong> ikonundan açıp bu butona bas.';
+      }
       return;
     }
+
+    if (!supportsPush) {
+      if (pill) { pill.textContent = 'Desteklenmiyor'; pill.className = 'badge'; }
+      if (enableBtn) { enableBtn.classList.remove('hidden'); enableBtn.disabled = true; }
+      if (enableLabel) enableLabel.textContent = 'Bu tarayıcı desteklemiyor';
+      if (activeActions) activeActions.classList.add('hidden');
+      if (quickLabel) quickLabel.textContent = 'Desteklenmiyor';
+      return;
+    }
+
     const perm = Notification.permission;
-    if (perm === 'granted') {
-      pill.textContent = 'Aktif';
-      pill.className = 'badge badge-green';
-      btn.textContent = 'Bildirimler açık';
+    if (pushSubscribed && perm === 'granted') {
+      if (pill) { pill.textContent = 'Açık'; pill.className = 'badge badge-green'; }
+      if (enableBtn) enableBtn.classList.add('hidden');
+      if (activeActions) activeActions.classList.remove('hidden');
+      if (quickLabel) quickLabel.textContent = `Bildirim açık (${state.leadMinutes} dk)`;
+      if (quickBtn) quickBtn.setAttribute('aria-pressed', 'true');
+      if (footnote) {
+        footnote.textContent = `Bildirimler aktif. Uygulama kapalıyken bile seçili merkezlerin açılışından ${state.leadMinutes} dk önce telefonuna bildirim düşer.`;
+      }
     } else if (perm === 'denied') {
-      pill.textContent = 'Engelli';
-      pill.className = 'badge badge-red';
-      btn.textContent = 'Ayarlardan aç';
+      if (pill) { pill.textContent = 'Engelli'; pill.className = 'badge badge-red'; }
+      if (enableBtn) { enableBtn.classList.remove('hidden'); enableBtn.disabled = false; }
+      if (enableLabel) enableLabel.textContent = 'Ayarlardan bildirim izni ver';
+      if (activeActions) activeActions.classList.add('hidden');
+      if (quickLabel) quickLabel.textContent = 'Bildirim engelli';
+      if (footnote) {
+        footnote.textContent = 'Bildirim izni daha önce reddedilmiş. Telefon ayarlarından VFS Radar bildirimlerine izin ver.';
+      }
     } else {
-      pill.textContent = 'İzin bekliyor';
-      pill.className = 'badge badge-amber';
-      btn.textContent = 'Bildirim izni ver';
+      if (pill) { pill.textContent = 'Kapalı'; pill.className = 'badge badge-amber'; }
+      if (enableBtn) { enableBtn.classList.remove('hidden'); enableBtn.disabled = false; }
+      if (enableLabel) enableLabel.textContent = pushBusy ? 'Bağlanıyor…' : 'Bildirimleri aç';
+      if (activeActions) activeActions.classList.add('hidden');
+      if (quickLabel) quickLabel.textContent = pushBusy ? 'Bağlanıyor…' : 'Bildirimleri aç';
+      if (quickBtn) quickBtn.setAttribute('aria-pressed', 'false');
+      if (footnote) {
+        footnote.textContent = `Açtığında seçili merkezlerin açılışından ${state.leadMinutes} dk önce telefonuna doğrudan bildirim gelir.`;
+      }
+    }
+  }
+
+  async function refreshPushStatus() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      pushSubscribed = false;
+      updateNotifStatusUI();
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      pushSubscribed = !!(sub && Notification.permission === 'granted');
+      if (pushSubscribed && sub) {
+        // Keep server preferences silently synced
+        fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subscription: sub.toJSON(),
+            enabledCities: state.enabledCities,
+            leadMinutes: state.leadMinutes,
+            sendTest: false
+          })
+        }).catch(() => {});
+      }
+    } catch {
+      pushSubscribed = false;
+    }
+    updateNotifStatusUI();
+  }
+
+  async function syncPushPreferencesSilently() {
+    if (!pushSubscribed || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) return;
+      await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          enabledCities: state.enabledCities,
+          leadMinutes: state.leadMinutes,
+          sendTest: false
+        })
+      });
+    } catch {
+      // ignore transient network failure
+    }
+  }
+
+  async function enablePushNotifications(sendTest = true) {
+    if (pushBusy) return;
+    if (isIosDevice() && !isStandalonePwa()) {
+      switchTab('alerts');
+      showToast('iPhone’da önce Ana Ekrana Ekle yapıp oradan aç');
+      return;
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      showToast('Bu tarayıcı push bildirimlerini desteklemiyor');
+      return;
+    }
+
+    pushBusy = true;
+    updateNotifStatusUI();
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        pushSubscribed = false;
+        showToast('Bildirim izni verilmedi');
+        return;
+      }
+
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const keyRes = await fetch('/api/vapid-public-key', { cache: 'no-store' });
+        if (!keyRes.ok) throw new Error('Sunucu anahtarı alınamadı');
+        const { publicKey } = await keyRes.json();
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey)
+        });
+      }
+
+      const saveRes = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          enabledCities: state.enabledCities,
+          leadMinutes: state.leadMinutes,
+          sendTest
+        })
+      });
+      if (!saveRes.ok) throw new Error('Abonelik kaydedilemedi');
+
+      pushSubscribed = true;
+      playAlarmTone();
+      showToast(sendTest ? 'Bildirimler açıldı — test gönderildi' : 'Bildirimler açıldı');
+    } catch (err) {
+      console.error('Push subscribe error:', err);
+      showToast('Bildirim açılamadı — sayfayı yenileyip tekrar dene');
+    } finally {
+      pushBusy = false;
+      updateNotifStatusUI();
+    }
+  }
+
+  async function sendServerTestPush() {
+    if (!pushSubscribed) {
+      await enablePushNotifications(true);
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        await enablePushNotifications(true);
+        return;
+      }
+      const res = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          enabledCities: state.enabledCities,
+          leadMinutes: state.leadMinutes,
+          sendTest: true
+        })
+      });
+      if (!res.ok) throw new Error('Test gönderilemedi');
+      playAlarmTone();
+      showToast('Test bildirimi gönderildi');
+    } catch {
+      showToast('Test bildirimi gönderilemedi');
+    }
+  }
+
+  async function disablePushNotifications() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        const endpoint = sub.endpoint;
+        await sub.unsubscribe();
+        await fetch('/api/subscribe', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint })
+        }).catch(() => {});
+      }
+      pushSubscribed = false;
+      updateNotifStatusUI();
+      showToast('Bildirimler kapatıldı');
+    } catch {
+      showToast('Bildirim kapatılırken hata oluştu');
     }
   }
 
@@ -580,8 +802,6 @@
     const heroCities = document.getElementById('heroCities');
     const heroJurisdiction = document.getElementById('heroJurisdiction');
     const heroCaption = document.getElementById('heroCaption');
-    const quickIcsLabel = document.getElementById('quickIcsLabel');
-    if (quickIcsLabel) quickIcsLabel.textContent = `${state.leadMinutes} dk alarm indir`;
     const countdownGrid = document.getElementById('heroCountdownGrid');
     const liveText = document.getElementById('heroLiveText');
 
@@ -881,7 +1101,7 @@
     document.getElementById('toggleAllCitiesBtn').textContent = allOn ? 'Sadece İST & İZM' : 'Tümünü seç';
     document.getElementById('activeCitiesStat').textContent = `${state.enabledCities.length}/${CENTERS.length}`;
     document.getElementById('leadMinStat').textContent = `${state.leadMinutes} dk önce`;
-    renderIcsSummary();
+    renderPushSummary();
   }
 
   function renderDaySchedule() {
@@ -1013,7 +1233,9 @@
     `).join('');
   }
 
-  function renderIcsSummary() {
+  function renderPushSummary() {
+    const el = document.getElementById('pushSummary');
+    if (!el) return;
     const enabled = CENTERS.filter((c) => state.enabledCities.includes(c.id));
     const uniqueSlots = new Set();
     for (let dow = 1; dow <= 5; dow++) {
@@ -1022,20 +1244,17 @@
     const cityStr = enabled.length === CENTERS.length
       ? 'Tüm Türkiye (6 merkez)'
       : enabled.map((c) => c.name).join(', ') || 'Seçim yok';
-    document.getElementById('icsSummary').textContent =
-      `${cityStr}: haftada ${uniqueSlots.size} alarm, açılıştan ${state.leadMinutes} dk önce, ${state.icsWeeks} hafta boyunca.`;
+    el.textContent =
+      `${cityStr}: hafta içi ${uniqueSlots.size} açılış penceresi, her birinden ${state.leadMinutes} dk önce bildirim.`;
   }
 
   function renderAlertsControls() {
     document.querySelectorAll('#leadMinutesGroup .seg-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.min) === state.leadMinutes);
     });
-    document.querySelectorAll('#weeksCountGroup .seg-btn').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.weeks) === state.icsWeeks);
-    });
     document.getElementById('soundToggle').checked = !!state.soundEnabled;
     updateNotifStatusUI();
-    renderIcsSummary();
+    renderPushSummary();
   }
 
   // ==================== NAVIGATION & TOAST ====================
@@ -1122,8 +1341,13 @@
     document.getElementById('statDocsTile').addEventListener('click', () => switchTab('docs'));
     document.getElementById('statCitiesTile').addEventListener('click', () => switchTab('schedule'));
 
-    document.getElementById('quickIcsBtn').addEventListener('click', downloadIcs);
-    document.getElementById('downloadIcsBtn').addEventListener('click', downloadIcs);
+    document.getElementById('quickPushBtn').addEventListener('click', () => {
+      if (pushSubscribed) {
+        switchTab('alerts');
+      } else {
+        enablePushNotifications(true);
+      }
+    });
 
     document.querySelectorAll('[data-quick-log]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1176,6 +1400,7 @@
       renderDaySchedule();
       renderTodayTimeline();
       renderLiveTick();
+      syncPushPreferencesSilently();
     });
 
     document.getElementById('toggleAllCitiesBtn').addEventListener('click', () => {
@@ -1191,6 +1416,7 @@
       renderDaySchedule();
       renderTodayTimeline();
       renderLiveTick();
+      syncPushPreferencesSilently();
     });
 
     document.getElementById('dayTabs').addEventListener('click', (e) => {
@@ -1252,15 +1478,8 @@
       renderDaySchedule();
       renderTodayTimeline();
       renderLiveTick();
+      syncPushPreferencesSilently();
       showToast(`Uyarı süresi ${state.leadMinutes} dk olarak güncellendi`);
-    });
-
-    document.getElementById('weeksCountGroup').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-weeks]');
-      if (!btn) return;
-      state.icsWeeks = Number(btn.dataset.weeks);
-      saveState();
-      renderAlertsControls();
     });
 
     document.getElementById('soundToggle').addEventListener('change', (e) => {
@@ -1269,31 +1488,9 @@
       if (state.soundEnabled) playAlarmTone();
     });
 
-    document.getElementById('enableNotifBtn').addEventListener('click', async () => {
-      if (!('Notification' in window)) return;
-      try {
-        const res = await Notification.requestPermission();
-        updateNotifStatusUI();
-        if (res === 'granted') {
-          playAlarmTone();
-          triggerBrowserNotification('VFS Radar bildirimleri aktif', `Açılışlardan ${state.leadMinutes} dk önce seni uyaracağım.`);
-          showToast('Canlı bildirimler açıldı');
-        } else {
-          showToast('İzin verilmedi — takvim (.ics) alarmlarını ekle');
-        }
-      } catch {
-        showToast('Bildirim için önce Ana Ekrana Ekle');
-      }
-    });
-
-    document.getElementById('testAlertBtn').addEventListener('click', () => {
-      playAlarmTone();
-      triggerBrowserNotification(
-        `Test alarmı — VFS Polonya (${state.leadMinutes} dk kaldı)`,
-        'İstanbul, Ankara ve Antalya açılıyor. ERASMUS D için hazırlan.'
-      );
-      showToast('Test alarmı çalındı');
-    });
+    document.getElementById('enableNotifBtn').addEventListener('click', () => enablePushNotifications(true));
+    document.getElementById('testAlertBtn').addEventListener('click', sendServerTestPush);
+    document.getElementById('disableNotifBtn').addEventListener('click', disablePushNotifications);
 
     document.getElementById('openBookedModalBtn').addEventListener('click', openBookedModal);
     document.getElementById('editBookedBtn').addEventListener('click', openBookedModal);
@@ -1349,7 +1546,11 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => refreshPushStatus())
+        .catch(() => updateNotifStatusUI());
+    } else {
+      updateNotifStatusUI();
     }
   }
 

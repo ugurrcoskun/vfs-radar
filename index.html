@@ -121,9 +121,9 @@
                   <span>VFS girişini aç</span>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
                 </a>
-                <button class="btn btn-quiet" id="quickIcsBtn" type="button">
+                <button class="btn btn-quiet" id="quickPushBtn" type="button">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                  <span id="quickIcsLabel">10 dk alarm indir</span>
+                  <span id="quickPushLabel">Bildirimleri aç</span>
                 </button>
               </div>
 
@@ -318,22 +318,23 @@
       <section class="view" id="view-alerts" data-view="alerts">
         <header class="page-head">
           <h1 class="page-title">Alarmlar</h1>
-          <p class="page-sub">Telefon kilitliyken bile çalan takvim alarmları, uygulama açıkken ses ve bildirim.</p>
+          <p class="page-sub">Randevu açılışlarından önce telefonuna doğrudan bildirim gönderir, uygulama kapalıyken bile çalışır.</p>
         </header>
 
         <div class="layout layout-even">
           <div class="col">
-            <section class="block" aria-labelledby="icsTitle">
+            <section class="block" aria-labelledby="pushTitle">
               <div class="block-head">
                 <div>
-                  <h2 class="block-title" id="icsTitle">Telefon takvimine ekle</h2>
-                  <p class="block-sub">Seçili şehirlerin haftalık açılışları, alarmlı tekrar eden etkinlik olarak</p>
+                  <h2 class="block-title" id="pushTitle">Telefon bildirimleri</h2>
+                  <p class="block-sub">Seçili şehirlerin açılışlarından önce otomatik push bildirimi</p>
                 </div>
+                <span class="badge" id="notifStatusPill">Kapalı</span>
               </div>
 
               <div class="sheet sheet-pad">
                 <div class="control">
-                  <span class="control-label" id="leadLabel">Açılıştan ne kadar önce</span>
+                  <span class="control-label" id="leadLabel">Açılıştan ne kadar önce bildirsin</span>
                   <div class="segmented seg-4" id="leadMinutesGroup" role="group" aria-labelledby="leadLabel">
                     <button class="seg-btn" data-min="5" type="button">5 dk</button>
                     <button class="seg-btn active" data-min="10" type="button">10 dk</button>
@@ -342,23 +343,19 @@
                   </div>
                 </div>
 
-                <div class="control">
-                  <span class="control-label" id="weeksLabel">Kaç hafta tekrar etsin</span>
-                  <div class="segmented seg-3" id="weeksCountGroup" role="group" aria-labelledby="weeksLabel">
-                    <button class="seg-btn" data-weeks="4" type="button">4 hafta</button>
-                    <button class="seg-btn active" data-weeks="8" type="button">8 hafta</button>
-                    <button class="seg-btn" data-weeks="12" type="button">12 hafta</button>
-                  </div>
-                </div>
+                <p class="ics-summary" id="pushSummary">—</p>
 
-                <p class="ics-summary" id="icsSummary">—</p>
-
-                <button class="btn btn-primary btn-block" id="downloadIcsBtn" type="button">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
-                  <span>Takvim dosyasını indir (.ics)</span>
+                <button class="btn btn-primary btn-block" id="enableNotifBtn" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span id="enableNotifLabel">Bildirimleri aç</span>
                 </button>
+
+                <div class="btn-pair hidden" id="pushActiveActions">
+                  <button class="btn btn-quiet" id="testAlertBtn" type="button">Test bildirimi gönder</button>
+                  <button class="btn btn-danger-ghost" id="disableNotifBtn" type="button">Bildirimleri kapat</button>
+                </div>
               </div>
-              <p class="footnote">iPhone’da indirilen dosyaya dokun ve <strong>Tümünü Ekle</strong> de. Her etkinliğin açıklamasında VFS giriş bağlantısı var.</p>
+              <p class="footnote" id="pushFootnote">iPhone’da bildirimlerin çalışması için uygulamayı Safari’den <strong>Ana Ekrana Ekle</strong> yapıp ana ekrandan açman gerekir.</p>
             </section>
 
             <section class="block" aria-labelledby="lockTitle">
@@ -377,13 +374,12 @@
           </div>
 
           <div class="col">
-            <section class="block" aria-labelledby="notifTitle">
+            <section class="block" aria-labelledby="soundTitle">
               <div class="block-head">
                 <div>
-                  <h2 class="block-title" id="notifTitle">Uygulama içi uyarı</h2>
-                  <p class="block-sub">Uygulama açıkken hazırlık dakikasında ve açılışta</p>
+                  <h2 class="block-title" id="soundTitle">Uygulama içi ses</h2>
+                  <p class="block-sub">Uygulama açıkken hazırlık dakikasında ve açılışta kısa ton</p>
                 </div>
-                <span class="badge" id="notifStatusPill">Kontrol ediliyor</span>
               </div>
 
               <div class="sheet">
@@ -396,19 +392,13 @@
                   <span class="switch" aria-hidden="true"></span>
                 </label>
               </div>
-
-              <div class="btn-pair">
-                <button class="btn btn-primary" id="enableNotifBtn" type="button">Bildirim izni ver</button>
-                <button class="btn btn-quiet" id="testAlertBtn" type="button">Test alarmı çal</button>
-              </div>
-              <p class="footnote">iOS ve Android ekran kapanınca web sayfalarını uyutur. Kilit ekranında kesin uyarı için takvim dosyasını ekle.</p>
             </section>
 
             <section class="block" aria-labelledby="installTitle">
               <div class="block-head">
                 <div>
                   <h2 class="block-title" id="installTitle">Ana ekrana ekle</h2>
-                  <p class="block-sub">Eski kısayolu sil, yeni ikonla tekrar ekle</p>
+                  <p class="block-sub">iPhone’da push bildirimi için ana ekrandan açmak şarttır</p>
                 </div>
               </div>
               <div class="sheet">
@@ -417,6 +407,7 @@
                   <ol class="install-steps">
                     <li>Siteyi Safari’de aç.</li>
                     <li>Paylaş (↑), sonra <strong>Ana Ekrana Ekle</strong>.</li>
+                    <li>Ana ekrandaki <strong>VFS Radar</strong> ikonundan açıp <strong>Bildirimleri aç</strong>’a bas.</li>
                   </ol>
                 </div>
                 <div class="install-row">
@@ -424,6 +415,7 @@
                   <ol class="install-steps">
                     <li>Siteyi Chrome’da aç.</li>
                     <li>⋮ menü, sonra <strong>Ana ekrana ekle</strong>.</li>
+                    <li><strong>Bildirimleri aç</strong>’a bas.</li>
                   </ol>
                 </div>
               </div>
