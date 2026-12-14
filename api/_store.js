@@ -12,6 +12,7 @@ const CENTERS = [
 ];
 
 const ALL_CITY_IDS = CENTERS.map((c) => c.id);
+const ALARM_LEAD_MINUTES = [5, 10, 15, 30];
 
 async function configureWebPush() {
   const pub = process.env.VAPID_PUBLIC_KEY;
@@ -69,12 +70,13 @@ function sanitizeCities(cities) {
 
 function sanitizeLeadMinutes(val) {
   const n = Number(val);
-  return [5, 10, 15, 30].includes(n) ? n : 10;
+  return ALARM_LEAD_MINUTES.includes(n) ? n : 10;
 }
 
 module.exports = {
   CENTERS,
   ALL_CITY_IDS,
+  ALARM_LEAD_MINUTES,
   configureWebPush,
   hashEndpoint,
   readStore,

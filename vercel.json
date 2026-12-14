@@ -1,0 +1,16 @@
+{
+  "crons": [
+    { "path": "/api/schedule-pushes", "schedule": "0 4 * * 1-5" }
+  ],
+  "functions": {
+    "api/push-tick.js": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "vfs-radar-push-checks",
+          "retryAfterSeconds": 30
+        }
+      ]
+    }
+  }
+}
